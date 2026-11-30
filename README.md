@@ -31,8 +31,9 @@ Acesse `http://localhost:8000`. Em `file://`, o registro do service worker é ig
 | Arquivo | Função |
 | --- | --- |
 | `index.html` | Toda a interface, CSS e lógica em um único `<script>` inline. |
-| `manifest.json` | Metadados da PWA, com ícone SVG embutido. |
-| `sw.js` | Service worker cache-first; `CACHE_VERSION` controla a limpeza do cache antigo. |
+| `manifest.json` | Metadados da PWA, com ícones PNG em `icons/`. |
+| `sw.js` | Service worker: navegação network-first e demais GETs cache-first; `CACHE_VERSION` controla a limpeza do cache antigo. |
+| `icons/` | Ícones PNG (192, 512, maskable, apple-touch) e o cartão 1200×630 usado nas prévias de link. |
 | `AGENTS.md` | Notas de manutenção para sessões de desenvolvimento. |
 
 Não há backend, persistência de dados do usuário nem etapa de build. A única área de armazenamento local é o Cache Storage do service worker.
@@ -43,6 +44,7 @@ Não há backend, persistência de dados do usuário nem etapa de build. A únic
 - IDs do DOM são a única ligação entre HTML e JavaScript: renomear um campo exige atualizar `getElementById`, os listeners e os elementos de resultado.
 - Os selects de unidade de dose usam `bindDoseUnit(selectId, inputId, recalc)`; registre qualquer select mcg/mg novo no fim do script.
 - A imagem compartilhada é gerada por `buildShareSvg()` em SVG e convertida em PNG no navegador; mantenha nela a linha de aviso educativo.
+- As fórmulas ficam no objeto puro `math`; abra `http://localhost:8000/?selftest=1` para rodar as verificações automáticas.
 - A verificação é manual nas cinco abas. O script inline pode ser checado com `node --check` após extrair o conteúdo de `<script>`.
 
 ## Créditos

@@ -1,8 +1,10 @@
-const CACHE_VERSION = 'pepcalc-v6';
+const CACHE_VERSION = 'pepcalc-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
 // Instalação: salva os arquivos essenciais no cache
@@ -27,23 +29,50 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Interceptação de requisições: responde do cache e atualiza em segundo plano
+// Interceptação de requisições
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
+  // Navegação: rede primeiro para entregar a versão nova; cache como fallback offline.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          event.waitUntil(
+            caches.open(CACHE_VERSION)
+              .then((cache) => cache.put('./index.html', copy))
+              .catch(() => {})
+          );
+        }
+        return res;
+      }).catch(() =>
+        caches.match(req, { ignoreSearch: true })
+          .then((hit) => hit || caches.match('./index.html'))
+      )
+    );
+    return;
+  }
+
+  // Demais GETs: responde do cache e atualiza em segundo plano.
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, responseClone));
+    caches.match(req).then((cached) => {
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            event.waitUntil(
+              caches.open(CACHE_VERSION)
+                .then((cache) => cache.put(req, copy))
+                .catch(() => {})
+            );
           }
-          return networkResponse;
+          return res;
         })
-        .catch(() => cachedResponse);
+        .catch(() => cached);
 
-      return cachedResponse || fetchPromise;
+      return cached || network;
     })
   );
 });

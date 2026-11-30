@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>PepCalc — Calculadora de Reconstituição e Diluição</title>
+  <meta name="description" content="Calculadora offline de reconstituição e diluição de peptídeos: unidades U-100, concentração, diluente, conversão de unidades e spray nasal.">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="PepCalc">
+  <meta property="og:title" content="PepCalc — Calculadora de Reconstituição e Diluição">
+  <meta property="og:description" content="Cálculos offline de concentração, diluente e unidades U-100 para reconstituição de peptídeos.">
+  <meta property="og:url" content="https://pepcalc.com.br/">
+  <meta property="og:image" content="https://pepcalc.com.br/icons/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PepCalc — Calculadora de Reconstituição e Diluição">
+  <meta name="twitter:description" content="Cálculos offline de concentração, diluente e unidades U-100 para reconstituição de peptídeos.">
+  <meta name="twitter:image" content="https://pepcalc.com.br/icons/og-image.png">
 
   <!-- Configuração PWA -->
   <link rel="manifest" href="./manifest.json">
@@ -195,6 +211,13 @@
     .alert-msg.error { display: block; background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fca5a5; }
     .alert-msg.warn { display: block; background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warning); color: #fde68a; }
 
+    .result-disclaimer {
+      margin-top: 0.7rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
     .actions { display: flex; gap: 0.5rem; margin-top: 0.95rem; flex-wrap: wrap; }
     .btn {
       flex: 1;
@@ -357,6 +380,7 @@
           </div>
 
           <div id="r-alert" class="alert-msg"></div>
+          <p class="result-disclaimer">Ferramenta educativa — não constitui orientação médica.</p>
 
           <div class="actions">
             <button type="button" class="btn" id="btn-copy">Copiar Texto</button>
@@ -610,6 +634,32 @@
     };
     const toMg = (val, unit) => unit === 'mcg' ? val / 1000 : val;
 
+    // Núcleo matemático puro, compartilhado pelos cálculos e pelo autoteste.
+    const math = {
+      reconst(vial, water, doseMg) {
+        const conc = vial / water, vol = doseMg / conc;
+        return { conc, vol, units: vol * 100, doses: vial / doseMg };
+      },
+      reversa(vial, doseMg, units) {
+        const vol = units / 100, doses = vial / doseMg, water = doses * vol;
+        return { vol, doses, water, conc: vial / water };
+      },
+      nasal(vial, doseMg, puffs, puffVol) {
+        const doses = vial / doseMg, totalPuffs = doses * puffs, water = totalPuffs * puffVol;
+        return { doses, totalPuffs, water, conc: vial / water, mgPerPuff: doseMg / puffs };
+      },
+      convert(val, fromFactor, toFactor) { return val * fromFactor / toFactor; },
+      optimizer(doses, syringeMax, maxVol) {
+        const fit = u => ({ u, water: doses * u / 100 });
+        const ok = c => c.water >= 0.5 && c.water <= maxVol;
+        let candidates = [5, 10, 15, 20, 25, 30, 40, 50]
+          .filter(u => u <= syringeMax).map(fit).filter(ok);
+        const fallback = !candidates.length;
+        if (fallback && syringeMax >= 2) candidates = [fit(2)].filter(ok);
+        return { candidates, fallback };
+      }
+    };
+
     // Converte o valor do campo quando o usuário troca mcg ↔ mg.
     function bindDoseUnit(selectId, inputId, recalc) {
       const sel = document.getElementById(selectId);
@@ -716,10 +766,7 @@
       }
 
       const doseMg = toMg(doseRaw, unit);
-      const concMgMl = vial / water;
-      const volMl = doseMg / concMgMl;
-      const units = volMl * 100;
-      const doses = vial / doseMg;
+      const { conc: concMgMl, vol: volMl, units, doses } = math.reconst(vial, water, doseMg);
 
       let recSyringe = '100 u (1,0 mL)';
       if (units <= 30) recSyringe = '30 u (0,3 mL)';
@@ -895,7 +942,7 @@ ${rowsSvg}
 
     function buildCopyText() {
       const { vial, water, doseRaw, unit, units, volMl, concMgMl, doses } = lastReconst;
-      return `Cálculo de Reconstituição:\n• Frasco: ${vial} mg | Diluente: ${water} mL\n• Dose: ${doseRaw} ${unit}\n• Puxar: ${fmt(units, 1)} unidades (${fmt(volMl, 3)} mL)\n• Concentração: ${fmt(concMgMl, 2)} mg/mL | Total: ${fmt(doses, 1)} doses\n\n🧮 PepCalc · ${SITE_URL}`;
+      return `Cálculo de Reconstituição:\n• Frasco: ${fmt(vial, 2)} mg | Diluente: ${fmt(water, 2)} mL\n• Dose: ${fmt(doseRaw, 2)} ${unit}\n• Puxar: ${fmt(units, 1)} unidades (${fmt(volMl, 3)} mL)\n• Concentração: ${fmt(concMgMl, 2)} mg/mL | Total: ${fmt(doses, 1)} doses\n\n🧮 PepCalc · ${SITE_URL}`;
     }
 
     function copyTextFallback(btn) {
@@ -976,10 +1023,7 @@ ${rowsSvg}
       }
 
       const doseMg = toMg(doseRaw, unit);
-      const volPerDoseMl = targetUnits / 100;
-      const totalDoses = vial / doseMg;
-      const neededWaterMl = totalDoses * volPerDoseMl;
-      const conc = vial / neededWaterMl;
+      const { vol: volPerDoseMl, doses: totalDoses, water: neededWaterMl, conc } = math.reversa(vial, doseMg, targetUnits);
 
       document.getElementById('rev-out-water').textContent = `${fmt(neededWaterMl, 2)} mL`;
       document.getElementById('rev-out-conc').textContent = `${fmt(conc, 2)} mg/mL`;
@@ -1001,7 +1045,6 @@ ${rowsSvg}
 
     // 3. OTIMIZADOR
     const optTags = { read: 'Mais fácil de ler', small: 'Menor injeção', water: 'Diluente mais redondo' };
-    const optUnits = [5, 10, 15, 20, 25, 30, 40, 50];
     const halfMlDist = w => Math.abs(w * 2 - Math.round(w * 2)) / 2;
 
     function calcOtimizador() {
@@ -1025,13 +1068,7 @@ ${rowsSvg}
       }
 
       const totalDoses = vial / doseMg;
-      const fit = u => ({ u, water: totalDoses * u / 100 });
-      let candidates = optUnits.filter(u => u <= syringeMax).map(fit)
-        .filter(c => c.water >= 0.5 && c.water <= maxVol);
-      const fallback = !candidates.length;
-      if (fallback && syringeMax >= 2) {
-        candidates = [fit(2)].filter(c => c.water >= 0.5 && c.water <= maxVol);
-      }
+      const { candidates, fallback } = math.optimizer(totalDoses, syringeMax, maxVol);
       if (!candidates.length) {
         container.innerHTML = msg('Nenhum volume de diluente coube nesta seringa e neste frasco. Tente outra seringa ou aumente o volume do frasco.');
         return;
@@ -1109,12 +1146,12 @@ ${rowsSvg}
       }
 
       const list = convUnits[type];
-      const baseVal = val * list.find(u => u.id === fromId).factor;
+      const baseVal = math.convert(val, list.find(u => u.id === fromId).factor, 1);
 
       out.innerHTML = list.map(u => `
         <div class="opt-item">
           <span>${u.label}</span>
-          <strong>${fmt(baseVal / u.factor, 4)}</strong>
+          <strong>${fmt(math.convert(baseVal, 1, u.factor), 4)}</strong>
         </div>
       `).join('');
 
@@ -1148,11 +1185,7 @@ ${rowsSvg}
       }
 
       const doseMg = toMg(doseRaw, unit);
-      const totalDoses = vial / doseMg;
-      const totalPuffs = totalDoses * puffsPerDose;
-      const waterMl = totalPuffs * puffVol;
-      const mgPerPuff = doseMg / puffsPerDose;
-      const conc = vial / waterMl;
+      const { doses: totalDoses, totalPuffs, water: waterMl, conc, mgPerPuff } = math.nasal(vial, doseMg, puffsPerDose, puffVol);
 
       document.getElementById('nas-out-water').textContent = `${fmt(waterMl, 2)} mL`;
       document.getElementById('nas-out-per-puff').textContent = `${fmt(mgPerPuff * 1000, 1)} mcg`;
@@ -1182,6 +1215,34 @@ ${rowsSvg}
     bindDoseUnit('rev-dose-unit', 'rev-dose', calcReversa);
     bindDoseUnit('opt-dose-unit', 'opt-dose', calcOtimizador);
     bindDoseUnit('nas-dose-unit', 'nas-dose', calcNasal);
+
+    // Autoteste das fórmulas principais: abra a página com ?selftest=1
+    if (new URLSearchParams(location.search).has('selftest')) {
+      const near = (a, b) => Math.abs(a - b) < 1e-9;
+      const r = math.reconst(5, 2, 0.25);
+      const rev = math.reversa(5, 0.25, 10);
+      const nas = math.nasal(10, 0.2, 2, 0.1);
+      const opt = math.optimizer(20, 30, 3);
+      const checks = [
+        ['reconst 5 mg + 2 mL + 250 mcg = 10 u', near(r.units, 10)],
+        ['reconst concentração = 2,5 mg/mL', near(r.conc, 2.5)],
+        ['reconst volume = 0,1 mL', near(r.vol, 0.1)],
+        ['reconst 20 doses', near(r.doses, 20)],
+        ['reversa 2 mL para 10 u', near(rev.water, 2)],
+        ['reversa 20 doses', near(rev.doses, 20)],
+        ['nasal 100 borrifadas', near(nas.totalPuffs, 100)],
+        ['nasal 10 mL de diluente', near(nas.water, 10)],
+        ['nasal 100 mcg por borrifada', near(nas.mgPerPuff * 1000, 100)],
+        ['conversor 500 mcg = 0,5 mg', near(math.convert(500, 1, 1000), 0.5)],
+        ['otimizador 20 doses em 30 u = 5,10,15 u', opt.candidates.map(c => c.u).join() === '5,10,15']
+      ];
+      const failed = checks.filter(([, pass]) => !pass);
+      console[failed.length ? 'error' : 'log']('[PepCalc selftest] ' + (checks.length - failed.length) + '/' + checks.length + ' ok');
+      if (failed.length) {
+        document.body.insertAdjacentHTML('afterbegin', '<pre style="white-space:pre-wrap;color:#fca5a5;background:#450a0a;padding:1rem;">FALHOU:\n' + failed.map(([name]) => '✗ ' + name).join('\n') + '</pre>');
+        document.title = 'SELFTEST FALHOU — ' + document.title;
+      }
+    }
   </script>
 </body>
 </html>
