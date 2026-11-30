@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>PepCalc — Calculadora de Reconstituição e Diluição</title>
+
+  <!-- Configuração PWA -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PepCalc">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='32' y='32' width='448' height='448' rx='90' fill='none' stroke='%2338bdf8' stroke-width='20'/%3E%3Cpath d='M330 130l52 52-170 170-52-52z' fill='%2338bdf8'/%3E%3Cpath d='M355 105l52 52M160 352l-45 45' stroke='%23f8fafc' stroke-width='24' stroke-linecap='round'/%3E%3C/svg%3E">
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0b1120;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0284c7;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: calc(1.25rem + env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+
+    /* Barra superior PWA */
+    .pwa-bar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-bottom: 1rem;
+      gap: 0.5rem;
+    }
+
+    #btn-install {
+      display: none;
+      background: var(--primary);
+      color: #0f172a;
+      border: none;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Banner de Isenção (no fim da página) */
+    .disclaimer-banner {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid var(--warning);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      margin-top: 1.75rem;
+      font-size: 0.83rem;
+      color: #fde68a;
+    }
+
+    header { margin-bottom: 1.25rem; }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: var(--text); }
+    header p { color: var(--text-muted); font-size: 0.9rem; margin-top: 0.2rem; }
+
+    /* Abas */
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1.25rem;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 0.55rem 0.95rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      white-space: nowrap;
+      transition: 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface); }
+    .tab-btn.active { background: var(--primary); color: #0f172a; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Grid e Cards */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.15rem;
+    }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem;
+    }
+
+    .form-group { margin-bottom: 0.95rem; }
+    .form-group:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+    .input-row { display: flex; gap: 0.5rem; }
+    input, select {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 0.75rem;
+      border-radius: 6px;
+      font-size: 1rem; /* Evita zoom automático no iOS */
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    .unit-select { width: 95px; flex-shrink: 0; }
+
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
+    .chip {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .chip:hover, .chip:active { border-color: var(--primary); color: var(--primary); }
+    #tab-reconst .chips { flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; }
+    #tab-reconst .chip { font-size: 0.78rem; padding: 0.3rem 0.4rem; white-space: nowrap; }
+    #tab-reconst .actions .btn { padding: 0.55rem 0.35rem; font-size: 0.78rem; }
+
+    /* Resultados */
+    .result-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+      margin-bottom: 0.9rem;
+    }
+    .result-box .label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .result-box .value { font-size: 2rem; font-weight: 800; color: var(--primary); margin: 0.2rem 0; }
+    .result-box .sub { font-size: 0.84rem; color: var(--text-muted); }
+
+    .syringe-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 0.65rem 0 0.95rem;
+    }
+
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+    .metric {
+      background: var(--surface-alt);
+      padding: 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .metric span { display: block; font-size: 0.74rem; color: var(--text-muted); }
+    .metric strong { font-size: 0.92rem; color: var(--text); }
+
+    .alert-msg {
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      display: none;
+    }
+    .alert-msg.error { display: block; background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fca5a5; }
+    .alert-msg.warn { display: block; background: rgba(245, 158, 11, 0.15); border: 1px solid var(--warning); color: #fde68a; }
+
+    .actions { display: flex; gap: 0.5rem; margin-top: 0.95rem; flex-wrap: wrap; }
+    .btn {
+      flex: 1;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .opt-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .opt-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 0.75rem;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+    .opt-item strong { color: var(--primary); }
+    .opt-pick { display: block; }
+    .opt-tags { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+    .opt-tag {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.15rem 0.5rem;
+      font-size: 0.7rem;
+      color: var(--primary);
+    }
+    .opt-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem; }
+    .opt-note { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.6rem; }
+
+    .ref-section { margin-top: 1.75rem; }
+    .ref-section summary {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      list-style: none;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .ref-section summary::-webkit-details-marker { display: none; }
+    .ref-section[open] summary { margin-bottom: 0.7rem; }
+    .ref-arrow { font-size: 0.85rem; transition: transform 0.2s ease; }
+    .ref-section[open] .ref-arrow { transform: rotate(180deg); }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+    th, td { padding: 0.55rem 0.85rem; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    th { background: var(--surface-alt); color: var(--text-muted); font-weight: 600; }
+
+    footer {
+      margin-top: 1.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="pwa-bar">
+      <button type="button" id="btn-install">Instalar App</button>
+    </div>
+
+    <header>
+      <h1>PepCalc · Calculadora de Reconstituição & Diluição</h1>
+      <p>Cálculos locais em tempo real para concentração, diluente, conversão e atomizadores.</p>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="tab-reconst">Reconstituição</button>
+      <button class="tab-btn" data-tab="tab-reversa">Reversa</button>
+      <button class="tab-btn" data-tab="tab-otimizador">Otimizador</button>
+      <button class="tab-btn" data-tab="tab-conversor">Conversor</button>
+      <button class="tab-btn" data-tab="tab-nasal">Spray Nasal</button>
+    </nav>
+
+    <!-- 1. RECONSTITUIÇÃO -->
+    <section id="tab-reconst" class="panel active">
+      <div class="grid">
+        <div class="card">
+          <div class="form-group">
+            <label for="r-preset">Predefinição (Opcional)</label>
+            <select id="r-preset">
+              <option value="">Preencher abaixo</option>
+              <option value="5,2,250">Frasco 5 mg + 2 mL (Dose 250 mcg)</option>
+              <option value="10,2,500">Frasco 10 mg + 2 mL (Dose 500 mcg)</option>
+              <option value="2,1,100">Frasco 2 mg + 1 mL (Dose 100 mcg)</option>
+              <option value="15,3,2500">Frasco 15 mg + 3 mL (Dose 2,5 mg)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="r-vial">Massa no Frasco (mg)</label>
+            <input type="number" id="r-vial" inputmode="decimal" step="any" min="0" placeholder="Ex: 5">
+            <div class="chips" data-target="r-vial">
+              <button type="button" class="chip" data-val="5">5 mg</button>
+              <button type="button" class="chip" data-val="10">10 mg</button>
+              <button type="button" class="chip" data-val="15">15 mg</button>
+              <button type="button" class="chip" data-val="40">40 mg</button>
+              <button type="button" class="chip" data-val="60">60 mg</button>
+              <button type="button" class="chip" data-val="120">120 mg</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="r-water">Diluente Adicionado (mL)</label>
+            <input type="number" id="r-water" inputmode="decimal" step="any" min="0" placeholder="Ex: 2">
+            <div class="chips" data-target="r-water">
+              <button type="button" class="chip" data-val="1">1 mL</button>
+              <button type="button" class="chip" data-val="1.2">1,2 mL</button>
+              <button type="button" class="chip" data-val="2">2 mL</button>
+              <button type="button" class="chip" data-val="2.4">2,4 mL</button>
+              <button type="button" class="chip" data-val="3">3 mL</button>
+              <button type="button" class="chip" data-val="5">5 mL</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="r-dose">Dose Desejada</label>
+            <div class="input-row">
+              <input type="number" id="r-dose" inputmode="decimal" step="any" min="0" placeholder="Ex: 250">
+              <select id="r-dose-unit" class="unit-select">
+                <option value="mcg" selected>mcg</option>
+                <option value="mg">mg</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="r-syringe">Capacidade da Seringa (U-100)</label>
+            <select id="r-syringe">
+              <option value="30" selected>30 unidades (0,3 mL)</option>
+              <option value="50">50 unidades (0,5 mL)</option>
+              <option value="100">100 unidades (1,0 mL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="result-box">
+            <div class="label">Puxe a seringa até</div>
+            <div class="value" id="r-out-units">—</div>
+            <div class="sub" id="r-out-sub">Preencha os campos ao lado</div>
+          </div>
+
+          <svg id="syringe-svg" class="syringe-svg" viewBox="0 0 400 64" role="img" aria-label="Seringa vazia"></svg>
+
+          <div class="metrics">
+            <div class="metric"><span>Concentração</span><strong id="r-out-conc">—</strong></div>
+            <div class="metric"><span>Volume por dose</span><strong id="r-out-vol">—</strong></div>
+            <div class="metric"><span>Doses por frasco</span><strong id="r-out-doses">—</strong></div>
+            <div class="metric"><span>Seringa sugerida</span><strong id="r-out-rec">—</strong></div>
+          </div>
+
+          <div id="r-alert" class="alert-msg"></div>
+
+          <div class="actions">
+            <button type="button" class="btn" id="btn-copy">Copiar Texto</button>
+            <button type="button" class="btn" id="btn-copy-img">Copiar Imagem</button>
+            <button type="button" class="btn" id="btn-share">Compartilhar</button>
+            <button type="button" class="btn" id="btn-reset">Resetar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. REVERSA -->
+    <section id="tab-reversa" class="panel">
+      <div class="grid">
+        <div class="card">
+          <div class="form-group">
+            <label for="rev-vial">Massa no Frasco (mg)</label>
+            <input type="number" id="rev-vial" inputmode="decimal" step="any" min="0" placeholder="Ex: 5">
+          </div>
+          <div class="form-group">
+            <label for="rev-dose">Dose Desejada</label>
+            <div class="input-row">
+              <input type="number" id="rev-dose" inputmode="decimal" step="any" min="0" placeholder="Ex: 250">
+              <select id="rev-dose-unit" class="unit-select">
+                <option value="mcg" selected>mcg</option>
+                <option value="mg">mg</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rev-units">Quero puxar na seringa (unidades U-100)</label>
+            <input type="number" id="rev-units" inputmode="decimal" step="any" min="0" placeholder="Ex: 10">
+            <div class="chips" data-target="rev-units">
+              <button type="button" class="chip" data-val="5">5 u</button>
+              <button type="button" class="chip" data-val="10">10 u</button>
+              <button type="button" class="chip" data-val="20">20 u</button>
+              <button type="button" class="chip" data-val="25">25 u</button>
+              <button type="button" class="chip" data-val="50">50 u</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rev-syringe">Seringa Utilizada</label>
+            <select id="rev-syringe">
+              <option value="30">30 u · 0,3 mL</option>
+              <option value="50">50 u · 0,5 mL</option>
+              <option value="100" selected>100 u · 1,0 mL</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="result-box">
+            <div class="label">Adicione ao Frasco</div>
+            <div class="value" id="rev-out-water">—</div>
+            <div class="sub">mL de diluente estéril</div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span>Concentração</span><strong id="rev-out-conc">—</strong></div>
+            <div class="metric"><span>Volume por dose</span><strong id="rev-out-vol">—</strong></div>
+            <div class="metric"><span>Doses por frasco</span><strong id="rev-out-doses">—</strong></div>
+            <div class="metric"><span>Status</span><strong id="rev-out-status">—</strong></div>
+          </div>
+          <div id="rev-alert" class="alert-msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. OTIMIZADOR -->
+    <section id="tab-otimizador" class="panel">
+      <div class="grid">
+        <div class="card">
+          <div class="form-group">
+            <label for="opt-vial">Massa no Frasco (mg)</label>
+            <input type="number" id="opt-vial" inputmode="decimal" step="any" min="0" placeholder="Ex: 10">
+          </div>
+          <div class="form-group">
+            <label for="opt-dose">Dose Desejada</label>
+            <div class="input-row">
+              <input type="number" id="opt-dose" inputmode="decimal" step="any" min="0" placeholder="Ex: 250">
+              <select id="opt-dose-unit" class="unit-select">
+                <option value="mcg" selected>mcg</option>
+                <option value="mg">mg</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="opt-syringe">Seringa Utilizada</label>
+            <select id="opt-syringe">
+              <option value="30">30 u · 0,3 mL</option>
+              <option value="50">50 u · 0,5 mL</option>
+              <option value="100" selected>100 u · 1,0 mL</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="opt-max-vol">Capacidade Máxima do Frasco (mL)</label>
+            <input type="number" id="opt-max-vol" inputmode="decimal" step="any" min="0.5" value="3">
+          </div>
+        </div>
+
+        <div class="card">
+          <label style="margin-bottom: 0.75rem;">Volumes de diluente para marcas exatas na seringa:</label>
+          <div id="opt-results" class="opt-list">
+            <div style="color: var(--text-muted); font-size: 0.88rem;">Informe a massa e a dose para ver as opções otimizadas.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CONVERSOR -->
+    <section id="tab-conversor" class="panel">
+      <div class="grid">
+        <div class="card">
+          <div class="form-group">
+            <label for="conv-type">Grandeza</label>
+            <select id="conv-type">
+              <option value="mass">Massa (mcg ↔ mg ↔ g)</option>
+              <option value="vol">Volume (mL ↔ µL ↔ unidades U-100)</option>
+              <option value="conc">Concentração (mg/mL ↔ mcg/mL ↔ mcg/u)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="conv-val">Valor</label>
+            <input type="number" id="conv-val" inputmode="decimal" step="any" placeholder="Ex: 500">
+          </div>
+          <div class="form-group">
+            <label for="conv-from">Unidade de Origem</label>
+            <select id="conv-from"></select>
+          </div>
+        </div>
+
+        <div class="card">
+          <label style="margin-bottom: 0.75rem;">Equivalências:</label>
+          <div id="conv-results" class="opt-list">
+            <div style="color: var(--text-muted); font-size: 0.88rem;">Digite um valor para converter.</div>
+          </div>
+          <div id="conv-alert" class="alert-msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SPRAY NASAL -->
+    <section id="tab-nasal" class="panel">
+      <div class="grid">
+        <div class="card">
+          <div class="form-group">
+            <label for="nas-vial">Massa no Frasco (mg)</label>
+            <input type="number" id="nas-vial" inputmode="decimal" step="any" min="0" placeholder="Ex: 10">
+          </div>
+          <div class="form-group">
+            <label for="nas-dose">Dose Desejada por Aplicação</label>
+            <div class="input-row">
+              <input type="number" id="nas-dose" inputmode="decimal" step="any" min="0" placeholder="Ex: 200">
+              <select id="nas-dose-unit" class="unit-select">
+                <option value="mcg" selected>mcg</option>
+                <option value="mg">mg</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="nas-puffs">Borrifadas por Dose</label>
+            <select id="nas-puffs">
+              <option value="1">1 borrifada</option>
+              <option value="2" selected>2 borrifadas (1 por narina)</option>
+              <option value="3">3 borrifadas</option>
+              <option value="4">4 borrifadas</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="nas-puff-vol">Volume por Borrifada (mL)</label>
+            <input type="number" id="nas-puff-vol" inputmode="decimal" step="any" min="0.01" value="0.1">
+          </div>
+          <hr style="border: 0; border-top: 1px solid var(--border); margin: 1rem 0;">
+          <label>Calibrar Borrifador (Opcional)</label>
+          <div class="input-row">
+            <input type="number" id="cal-water" inputmode="decimal" step="any" placeholder="Água (mL)">
+            <input type="number" id="cal-puffs" inputmode="numeric" step="1" placeholder="Nº borrifadas">
+            <button type="button" class="btn" id="btn-cal" style="flex: 0 0 auto;">Aplicar</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="result-box">
+            <div class="label">Adicione ao Frasco Nasal</div>
+            <div class="value" id="nas-out-water">—</div>
+            <div class="sub">mL de diluente</div>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span>Por borrifada</span><strong id="nas-out-per-puff">—</strong></div>
+            <div class="metric"><span>Concentração</span><strong id="nas-out-conc">—</strong></div>
+            <div class="metric"><span>Doses totais</span><strong id="nas-out-doses">—</strong></div>
+            <div class="metric"><span>Borrifadas totais</span><strong id="nas-out-total-puffs">—</strong></div>
+          </div>
+          <div id="nas-alert" class="alert-msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABELA DE REFERÊNCIA -->
+    <details class="ref-section">
+      <summary>Tabela Rápida de Conversão (mcg → mg) <span class="ref-arrow" aria-hidden="true">▾</span></summary>
+      <table>
+        <thead>
+          <tr><th>Microgramas (mcg)</th><th>Miligramas (mg)</th><th>Microgramas (mcg)</th><th>Miligramas (mg)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>100 mcg</td><td>0,10 mg</td><td>1.000 mcg</td><td>1,00 mg</td></tr>
+          <tr><td>200 mcg</td><td>0,20 mg</td><td>2.000 mcg</td><td>2,00 mg</td></tr>
+          <tr><td>250 mcg</td><td>0,25 mg</td><td>2.500 mcg</td><td>2,50 mg</td></tr>
+          <tr><td>500 mcg</td><td>0,50 mg</td><td>5.000 mcg</td><td>5,00 mg</td></tr>
+        </tbody>
+      </table>
+    </details>
+
+    <div class="disclaimer-banner">
+      <strong>Aviso de Isenção de Responsabilidade:</strong> Ferramenta exclusivamente educativa e para fins de cálculo matemático/pesquisa laboratorial. Não constitui prescrição médica ou incentivo ao uso de substâncias. Verifique sempre os cálculos antes de qualquer procedimento.
+    </div>
+
+    <footer>
+      © 2026 by Lyma
+    </footer>
+  </div>
+
+  <script>
+    // Registro do Service Worker e controle de instalação PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredPrompt;
+    const installBtn = document.getElementById('btn-install');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+
+    // Utilitários matemáticos
+    const fmt = (n, dec = 2) => {
+      if (!isFinite(n) || isNaN(n)) return '—';
+      return Number(n.toFixed(dec)).toLocaleString('pt-BR', { maximumFractionDigits: dec });
+    };
+    const toMg = (val, unit) => unit === 'mcg' ? val / 1000 : val;
+
+    // Converte o valor do campo quando o usuário troca mcg ↔ mg.
+    function bindDoseUnit(selectId, inputId, recalc) {
+      const sel = document.getElementById(selectId);
+      sel.dataset.unit = sel.value;
+      sel.addEventListener('change', () => {
+        const from = sel.dataset.unit, to = sel.value;
+        if (from !== to) {
+          const input = document.getElementById(inputId);
+          const val = parseFloat(input.value);
+          if (input.value !== '' && !isNaN(val)) {
+            input.value = from === 'mcg' && to === 'mg'
+              ? String(Number((val / 1000).toFixed(4)))
+              : String(Number((val * 1000).toFixed(3)));
+          }
+          sel.dataset.unit = to;
+        }
+        recalc();
+      });
+    }
+
+    // Abas
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Chips
+    document.querySelectorAll('.chips').forEach(group => {
+      const target = document.getElementById(group.dataset.target);
+      group.querySelectorAll('.chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          target.value = chip.dataset.val;
+          target.dispatchEvent(new Event('input'));
+        });
+      });
+    });
+
+    // 1. RECONSTITUIÇÃO
+    let lastReconst = null;
+
+    // Desenha a seringa em SVG: barril graduado, líquido até a dose e êmbolo.
+    function renderSyringe() {
+      const svg = document.getElementById('syringe-svg');
+      const maxUnits = parseFloat(document.getElementById('r-syringe').value);
+      const major = maxUnits <= 30 ? 5 : 10;
+      const minor = maxUnits <= 30 ? 1 : (maxUnits <= 50 ? 2 : 5);
+      const left = 60, width = 280, mid = 30;
+      let ticks = '', labels = '';
+      for (let i = 0; i <= maxUnits; i += minor) {
+        const x = (left + (i / maxUnits) * width).toFixed(2);
+        const isMajor = i % major === 0;
+        const h = isMajor ? 14 : 8;
+        ticks += `<line x1="${x}" y1="${mid - h / 2}" x2="${x}" y2="${mid + h / 2}" style="stroke:var(--border)" stroke-width="${isMajor ? 1.5 : 0.8}"/>`;
+        if (isMajor) labels += `<text x="${x}" y="54" text-anchor="middle" style="fill:var(--text-muted)" font-size="10">${i}</text>`;
+      }
+      const units = lastReconst ? lastReconst.units : 0;
+      const fillEnd = left + (Math.min(units, maxUnits) / maxUnits) * width;
+      const color = units > maxUnits ? 'var(--danger)' : (units > 0 && units < 2 ? 'var(--warning)' : 'var(--primary)');
+      const indicator = units > 0 ? `
+        <rect x="${left + 1}" y="24" width="${(fillEnd - left - 1).toFixed(2)}" height="12" rx="3" style="fill:${color}" opacity="0.35"/>
+        <line x1="${fillEnd.toFixed(2)}" y1="16" x2="${fillEnd.toFixed(2)}" y2="44" style="stroke:${color}" stroke-width="2.5"/>
+        <circle cx="${fillEnd.toFixed(2)}" cy="16" r="4" style="fill:${color}"/>` : '';
+      svg.innerHTML = `
+        <line x1="2" y1="${mid}" x2="${left - 2}" y2="${mid}" style="stroke:var(--text-muted)" stroke-width="1.5"/>
+        <rect x="${left - 8}" y="25" width="8" height="10" rx="2" style="fill:var(--text-muted)"/>
+        <rect x="${left}" y="23" width="${width}" height="14" rx="4" style="fill:var(--surface-alt);stroke:var(--border)" stroke-width="1"/>
+        ${indicator}
+        ${ticks}
+        ${labels}
+        <rect x="${left + width}" y="26" width="48" height="8" rx="2" style="fill:var(--text-muted)"/>
+        <rect x="${left + width + 46}" y="22" width="6" height="16" rx="2" style="fill:var(--border)"/>
+      `;
+      svg.setAttribute('aria-label', units > 0
+        ? `Puxe a seringa até ${fmt(units, 1)} unidades (máximo ${maxUnits} u)`
+        : 'Seringa vazia');
+    }
+
+    function calcReconst() {
+      const vial = parseFloat(document.getElementById('r-vial').value);
+      const water = parseFloat(document.getElementById('r-water').value);
+      const doseRaw = parseFloat(document.getElementById('r-dose').value);
+      const unit = document.getElementById('r-dose-unit').value;
+      const syringeMax = parseFloat(document.getElementById('r-syringe').value);
+      const alertEl = document.getElementById('r-alert');
+
+      alertEl.className = 'alert-msg';
+      alertEl.textContent = '';
+
+      if (!(vial > 0 && water > 0 && doseRaw > 0)) {
+        document.getElementById('r-out-units').textContent = '—';
+        document.getElementById('r-out-sub').textContent = 'Preencha os campos ao lado';
+        document.getElementById('r-out-conc').textContent = '—';
+        document.getElementById('r-out-vol').textContent = '—';
+        document.getElementById('r-out-doses').textContent = '—';
+        document.getElementById('r-out-rec').textContent = '—';
+        lastReconst = null;
+        renderSyringe();
+        scheduleShareImage();
+        return;
+      }
+
+      const doseMg = toMg(doseRaw, unit);
+      const concMgMl = vial / water;
+      const volMl = doseMg / concMgMl;
+      const units = volMl * 100;
+      const doses = vial / doseMg;
+
+      let recSyringe = '100 u (1,0 mL)';
+      if (units <= 30) recSyringe = '30 u (0,3 mL)';
+      else if (units <= 50) recSyringe = '50 u (0,5 mL)';
+
+      document.getElementById('r-out-units').textContent = `${fmt(units, 1)} u`;
+      document.getElementById('r-out-sub').textContent = `Em seringa U-100 (${fmt(volMl, 3)} mL)`;
+      document.getElementById('r-out-conc').textContent = `${fmt(concMgMl, 2)} mg/mL (${fmt(concMgMl * 1000, 0)} mcg/mL)`;
+      document.getElementById('r-out-vol').textContent = `${fmt(volMl, 3)} mL`;
+      document.getElementById('r-out-doses').textContent = `${fmt(doses, 1)} doses`;
+      document.getElementById('r-out-rec').textContent = recSyringe;
+
+      if (units > syringeMax) {
+        alertEl.className = 'alert-msg error';
+        alertEl.textContent = `Atenção: ${fmt(units, 1)} u excede a capacidade da seringa selecionada (${syringeMax} u).`;
+      } else if (units < 2) {
+        alertEl.className = 'alert-msg warn';
+        alertEl.textContent = 'Volume muito baixo (< 2 u). Considere adicionar mais diluente para reduzir erro de leitura.';
+      }
+
+      lastReconst = { vial, water, doseRaw, unit, units, volMl, concMgMl, doses, syringeMax, recSyringe };
+      renderSyringe();
+      scheduleShareImage();
+    }
+
+    ['r-vial', 'r-water', 'r-dose', 'r-dose-unit', 'r-syringe'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcReconst);
+    });
+    renderSyringe();
+
+    document.getElementById('r-preset').addEventListener('change', e => {
+      if (!e.target.value) return;
+      const [v, w, d] = e.target.value.split(',');
+      document.getElementById('r-vial').value = v;
+      document.getElementById('r-water').value = w;
+      document.getElementById('r-dose').value = d;
+      document.getElementById('r-dose-unit').value = 'mcg';
+      document.getElementById('r-dose-unit').dataset.unit = 'mcg';
+      calcReconst();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      ['r-vial', 'r-water', 'r-dose'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('r-preset').value = '';
+      calcReconst();
+    });
+
+    const SITE_URL = 'https://pepcalc.com.br';
+    const SHARE_W = 1080, SHARE_H = 1350;
+    let shareBlob = null, sharePromise = null, shareTimer = null;
+
+    const xmlEsc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+
+    function buildShareSvg(d) {
+      const ACC = '#2563EB', ACC_D = '#1E3A8A', TXT = '#0F172A', MUT = '#475569', FAINT = '#94A3B8', DANGER = '#DC2626';
+      const FONT = 'Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif';
+      const overflow = d.units > d.syringeMax;
+      const fill = overflow ? DANGER : ACC;
+      const bx = 210, bw = 680, by = 700, bh = 72;
+      const major = d.syringeMax <= 30 ? 5 : 10;
+      const minor = d.syringeMax <= 30 ? 1 : (d.syringeMax <= 50 ? 2 : 5);
+      let ticks = '', labels = '';
+      for (let i = 0; i <= d.syringeMax; i += minor) {
+        const x = bx + (i / d.syringeMax) * bw;
+        const isMajor = i % major === 0;
+        ticks += `<line x1="${x}" y1="${by + bh - (isMajor ? 34 : 18)}" x2="${x}" y2="${by + bh}" stroke="${FAINT}" stroke-width="${isMajor ? 3 : 1.6}"/>`;
+        if (isMajor) labels += `<text x="${x}" y="${by + bh + 44}" text-anchor="middle" font-size="26" fill="#64748B">${i}</text>`;
+      }
+      const fx = bx + (Math.max(0, Math.min(d.units, d.syringeMax)) / d.syringeMax) * bw;
+      const tag = `${fmt(d.units, 1)} ui`;
+      const tagW = 26 + tag.length * 17;
+      const tagX = Math.min(Math.max(fx - tagW / 2, 60), SHARE_W - 60 - tagW);
+      const rows = [
+        ['Frasco', `${fmt(d.vial, 1)} mg`],
+        ['Diluente', `${fmt(d.water, 1)} mL`],
+        ['Dose', `${fmt(d.doseRaw, 2)} ${d.unit}`],
+        ['Seringa', `${d.recSyringe} (${d.syringeMax} ui)`],
+        ['Concentração', `${fmt(d.concMgMl, 2)} mg/mL`],
+        ['Volume por dose', `${fmt(d.volMl, 3)} mL`],
+        ['Doses por frasco', `${fmt(d.doses, 1)} doses`],
+      ];
+      const boxY = 846, rowH = 42;
+      const rowsSvg = rows.map(([label, value], i) => {
+        const y = boxY + 54 + i * rowH;
+        const sep = i < rows.length - 1 ? `<line x1="110" y1="${y + 18}" x2="970" y2="${y + 18}" stroke="#E2E8F0" stroke-width="1.5"/>` : '';
+        return `<text x="110" y="${y}" font-size="28" fill="${MUT}">${xmlEsc(label)}</text><text x="970" y="${y}" font-size="28" font-weight="700" fill="${TXT}" text-anchor="end">${xmlEsc(value)}</text>${sep}`;
+      }).join('');
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_W}" height="${SHARE_H}" viewBox="0 0 ${SHARE_W} ${SHARE_H}" font-family="${FONT}">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EFF6FF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+  <linearGradient id="plunger" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E2E8F0"/><stop offset="1" stop-color="#94A3B8"/></linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.3" r="0.55"><stop offset="0" stop-color="${ACC}" stop-opacity="0.10"/><stop offset="1" stop-color="${ACC}" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="45" height="45" patternUnits="userSpaceOnUse"><path d="M45 0H0V45" fill="none" stroke="${ACC}" stroke-width="1" opacity="0.08"/></pattern>
+</defs>
+<rect width="100%" height="100%" fill="url(#bg)"/>
+<rect width="100%" height="100%" fill="url(#grid)"/>
+<rect width="100%" height="100%" fill="url(#glow)"/>
+
+<text x="224" y="112" font-size="24" font-weight="600" letter-spacing="3" fill="${MUT}">CALCULADORA · PEPCALC</text>
+<text x="224" y="172" font-size="54" font-weight="800" fill="${ACC_D}">Reconstituição</text>
+<line x1="84" y1="226" x2="996" y2="226" stroke="#E2E8F0" stroke-width="2"/>
+
+<text x="540" y="290" text-anchor="middle" font-size="30" font-weight="600" letter-spacing="6" fill="${MUT}">PUXE A SERINGA ATÉ</text>
+<text x="540" y="470" text-anchor="middle" font-size="184" font-weight="800" fill="${fill}">${fmt(d.units, 1)}</text>
+<text x="540" y="524" text-anchor="middle" font-size="34" font-weight="700" letter-spacing="6" fill="${MUT}">UNIDADES</text>
+<text x="540" y="568" text-anchor="middle" font-size="32" fill="${MUT}">para ${fmt(d.doseRaw, 2)} ${d.unit}</text>
+${overflow ? `<text x="540" y="602" text-anchor="middle" font-size="25" font-weight="700" fill="${DANGER}">Excede a capacidade da seringa — use mais diluente ou seringa maior</text>` : ''}
+
+<line x1="70" y1="${by + bh / 2}" x2="${bx - 34}" y2="${by + bh / 2}" stroke="${FAINT}" stroke-width="4" stroke-linecap="round"/>
+<rect x="${bx - 36}" y="${by + 18}" width="36" height="${bh - 36}" rx="5" fill="#CBD5E1"/>
+<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="12" fill="#FFFFFF" stroke="${FAINT}" stroke-width="3"/>
+${d.units > 0 ? `<rect x="${bx + 2}" y="${by + 2}" width="${Math.max(0, fx - bx - 2)}" height="${bh - 4}" rx="10" fill="${fill}" opacity="0.28"/>` : ''}
+${ticks}
+<rect x="${fx - 7}" y="${by + 4}" width="14" height="${bh - 8}" rx="3" fill="#334155"/>
+<rect x="${fx + 7}" y="${by + bh / 2 - 9}" width="${bx + bw + 120 - fx - 7}" height="18" rx="4" fill="url(#plunger)"/>
+<rect x="${bx + bw + 120}" y="${by - 10}" width="16" height="${bh + 20}" rx="5" fill="#64748B"/>
+<rect x="${bx + bw}" y="${by - 16}" width="12" height="${bh + 32}" rx="4" fill="#CBD5E1"/>
+<line x1="${fx}" y1="${by - 30}" x2="${fx}" y2="${by + bh + 8}" stroke="${fill}" stroke-width="4"/>
+<rect x="${tagX}" y="${by - 84}" width="${tagW}" height="50" rx="25" fill="${fill}"/>
+<text x="${tagX + tagW / 2}" y="${by - 49}" text-anchor="middle" font-size="27" font-weight="800" fill="#FFFFFF">${xmlEsc(tag)}</text>
+${labels}
+
+<rect x="84" y="${boxY}" width="912" height="${rows.length * rowH + 36}" rx="24" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+${rowsSvg}
+
+<rect x="84" y="1198" width="912" height="110" rx="24" fill="#FFFFFF" stroke="${ACC}" stroke-width="2.5"/>
+<rect x="106" y="1219" width="164" height="68" rx="14" fill="${ACC}"/>
+<text x="188" y="1263" text-anchor="middle" font-size="30" font-weight="900" fill="#FFFFFF">PepCalc</text>
+<text x="296" y="1246" font-size="26" font-weight="700" fill="${TXT}">Calcule suas reconstituições grátis</text>
+<text x="296" y="1287" font-size="29" font-weight="800" fill="${DANGER}">pepcalc.com.br</text>
+<text x="540" y="1338" text-anchor="middle" font-size="19" fill="${FAINT}">Ferramenta educativa — não constitui orientação médica.</text>
+</svg>`;
+    }
+
+    function renderShareBlob() {
+      if (!lastReconst) return Promise.reject(new Error('dados incompletos'));
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = SHARE_W;
+          canvas.height = SHARE_H;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+          canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob')), 'image/png');
+        };
+        img.onerror = reject;
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildShareSvg(lastReconst));
+      });
+    }
+
+    function getShareBlob() {
+      if (!sharePromise) {
+        sharePromise = renderShareBlob().then(b => (shareBlob = b));
+        sharePromise.catch(() => { sharePromise = null; });
+      }
+      return sharePromise;
+    }
+
+    function scheduleShareImage() {
+      shareBlob = null;
+      sharePromise = null;
+      clearTimeout(shareTimer);
+      if (lastReconst) shareTimer = setTimeout(() => getShareBlob().catch(() => {}), 400);
+    }
+
+    function flashBtn(btn, msg) {
+      if (btn.dataset.busy) return;
+      const label = btn.textContent;
+      btn.dataset.busy = '1';
+      btn.textContent = msg;
+      setTimeout(() => { btn.textContent = label; delete btn.dataset.busy; }, 1500);
+    }
+
+    function buildCopyText() {
+      const { vial, water, doseRaw, unit, units, volMl, concMgMl, doses } = lastReconst;
+      return `Cálculo de Reconstituição:\n• Frasco: ${vial} mg | Diluente: ${water} mL\n• Dose: ${doseRaw} ${unit}\n• Puxar: ${fmt(units, 1)} unidades (${fmt(volMl, 3)} mL)\n• Concentração: ${fmt(concMgMl, 2)} mg/mL | Total: ${fmt(doses, 1)} doses\n\n🧮 PepCalc · ${SITE_URL}`;
+    }
+
+    function copyTextFallback(btn) {
+      navigator.clipboard.writeText(buildCopyText())
+        .then(() => flashBtn(btn, 'Texto copiado'))
+        .catch(() => flashBtn(btn, 'Erro ao copiar'));
+    }
+
+    function downloadBlob(blob) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pepcalc-reconstituicao.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+
+    document.getElementById('btn-copy').addEventListener('click', () => {
+      if (!lastReconst) return;
+      const btn = document.getElementById('btn-copy');
+      navigator.clipboard.writeText(buildCopyText())
+        .then(() => flashBtn(btn, 'Copiado!'))
+        .catch(() => flashBtn(btn, 'Erro ao copiar'));
+    });
+
+    document.getElementById('btn-copy-img').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-copy-img');
+      if (!lastReconst) return;
+      const canCopyImage = window.isSecureContext && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write;
+      if (canCopyImage) {
+        try {
+          const item = new ClipboardItem({ 'image/png': getShareBlob() });
+          await navigator.clipboard.write([item]);
+          flashBtn(btn, 'Imagem copiada!');
+          return;
+        } catch (e) { /* sem suporte: copia o texto */ }
+      }
+      copyTextFallback(btn);
+    });
+
+    document.getElementById('btn-share').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-share');
+      if (!lastReconst) return;
+      let blob;
+      try { blob = shareBlob || await getShareBlob(); }
+      catch (e) { flashBtn(btn, 'Erro ao gerar imagem'); return; }
+      const file = new File([blob], 'pepcalc-reconstituicao.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text: buildCopyText() });
+        } catch (e) {
+          if (e && e.name !== 'AbortError') downloadBlob(blob);
+        }
+      } else {
+        downloadBlob(blob);
+        flashBtn(btn, 'Imagem baixada');
+      }
+    });
+
+    // 2. REVERSA
+    function calcReversa() {
+      const vial = parseFloat(document.getElementById('rev-vial').value);
+      const doseRaw = parseFloat(document.getElementById('rev-dose').value);
+      const unit = document.getElementById('rev-dose-unit').value;
+      const targetUnits = parseFloat(document.getElementById('rev-units').value);
+      const syringeMax = parseFloat(document.getElementById('rev-syringe').value);
+      const alertEl = document.getElementById('rev-alert');
+
+      alertEl.className = 'alert-msg';
+      if (!(vial > 0 && doseRaw > 0 && targetUnits > 0)) {
+        document.getElementById('rev-out-water').textContent = '—';
+        document.getElementById('rev-out-conc').textContent = '—';
+        document.getElementById('rev-out-vol').textContent = '—';
+        document.getElementById('rev-out-doses').textContent = '—';
+        document.getElementById('rev-out-status').textContent = '—';
+        return;
+      }
+
+      const doseMg = toMg(doseRaw, unit);
+      const volPerDoseMl = targetUnits / 100;
+      const totalDoses = vial / doseMg;
+      const neededWaterMl = totalDoses * volPerDoseMl;
+      const conc = vial / neededWaterMl;
+
+      document.getElementById('rev-out-water').textContent = `${fmt(neededWaterMl, 2)} mL`;
+      document.getElementById('rev-out-conc').textContent = `${fmt(conc, 2)} mg/mL`;
+      document.getElementById('rev-out-vol').textContent = `${fmt(volPerDoseMl, 3)} mL`;
+      document.getElementById('rev-out-doses').textContent = `${fmt(totalDoses, 1)} doses`;
+      document.getElementById('rev-out-status').textContent = targetUnits <= syringeMax ? 'Compatível' : 'Excede seringa';
+
+      if (targetUnits > syringeMax) {
+        alertEl.className = 'alert-msg error';
+        alertEl.textContent = `Atenção: ${targetUnits} u ultrapassa a seringa de ${syringeMax} u.`;
+      } else if (neededWaterMl > 3) {
+        alertEl.className = 'alert-msg warn';
+        alertEl.textContent = `Volume alto (${fmt(neededWaterMl, 2)} mL): verifique se cabe fisicamente no frasco (padrão = 3 mL).`;
+      }
+    }
+    ['rev-vial', 'rev-dose', 'rev-dose-unit', 'rev-units', 'rev-syringe'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcReversa);
+    });
+
+    // 3. OTIMIZADOR
+    const optTags = { read: 'Mais fácil de ler', small: 'Menor injeção', water: 'Diluente mais redondo' };
+    const optUnits = [5, 10, 15, 20, 25, 30, 40, 50];
+    const halfMlDist = w => Math.abs(w * 2 - Math.round(w * 2)) / 2;
+
+    function calcOtimizador() {
+      const vial = parseFloat(document.getElementById('opt-vial').value);
+      const doseRaw = parseFloat(document.getElementById('opt-dose').value);
+      const unit = document.getElementById('opt-dose-unit').value;
+      const syringeMax = parseFloat(document.getElementById('opt-syringe').value);
+      const maxVol = parseFloat(document.getElementById('opt-max-vol').value) || 3;
+      const container = document.getElementById('opt-results');
+      const msg = text => `<div style="color: var(--text-muted); font-size: 0.88rem;">${text}</div>`;
+
+      if (!(vial > 0 && doseRaw > 0)) {
+        container.innerHTML = msg('Preencha os campos ao lado.');
+        return;
+      }
+
+      const doseMg = toMg(doseRaw, unit);
+      if (doseMg > vial) {
+        container.innerHTML = msg('A dose é maior que o conteúdo do frasco.');
+        return;
+      }
+
+      const totalDoses = vial / doseMg;
+      const fit = u => ({ u, water: totalDoses * u / 100 });
+      let candidates = optUnits.filter(u => u <= syringeMax).map(fit)
+        .filter(c => c.water >= 0.5 && c.water <= maxVol);
+      const fallback = !candidates.length;
+      if (fallback && syringeMax >= 2) {
+        candidates = [fit(2)].filter(c => c.water >= 0.5 && c.water <= maxVol);
+      }
+      if (!candidates.length) {
+        container.innerHTML = msg('Nenhum volume de diluente coube nesta seringa e neste frasco. Tente outra seringa ou aumente o volume do frasco.');
+        return;
+      }
+
+      const readable = candidates.filter(c => [5, 10, 20, 30, 40, 50].includes(c.u));
+      const minDist = Math.min(...candidates.map(c => halfMlDist(c.water)));
+      const rounded = candidates.filter(c => Math.abs(halfMlDist(c.water) - minDist) < 0.005);
+      const waterPick = rounded.find(c => c.u === 10)
+        || (totalDoses < 10 ? rounded[rounded.length - 1] : rounded[0]);
+      const wanted = [
+        ['read', readable[readable.length - 1] || candidates[0]],
+        ['small', candidates[0]],
+        ['water', waterPick || candidates[0]]
+      ];
+
+      const picks = [];
+      wanted.forEach(([kind, c]) => {
+        const existing = picks.find(p => p.u === c.u);
+        if (existing) existing.kinds.push(kind);
+        else picks.push({ u: c.u, water: c.water, conc: vial / c.water, kinds: [kind] });
+      });
+
+      container.innerHTML = picks.map(p => `
+        <div class="opt-item opt-pick">
+          <div>
+            <div class="opt-tags">${p.kinds.map(k => `<span class="opt-tag">${optTags[k]}</span>`).join('')}</div>
+            <strong>${fmt(p.water, 2)} mL de diluente</strong>
+            <div class="opt-sub">${fmt(p.u, 1)} unidades por dose (${fmt(p.u / 100, 3)} mL) · ${fmt(p.conc, 2)} mg/mL</div>
+          </div>
+        </div>
+      `).join('') + `<div class="opt-note">O frasco rende ${fmt(totalDoses, 0)} doses.${fallback ? ' Nenhuma marca redonda coube; esta é a mais próxima.' : ''}</div>`;
+    }
+    ['opt-vial', 'opt-dose', 'opt-dose-unit', 'opt-syringe', 'opt-max-vol'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcOtimizador);
+    });
+
+    // 4. CONVERSOR
+    const convUnits = {
+      mass: [
+        { id: 'mcg', label: 'Microgramas (mcg)', factor: 1 },
+        { id: 'mg', label: 'Miligramas (mg)', factor: 1000 },
+        { id: 'g', label: 'Gramas (g)', factor: 1000000 }
+      ],
+      vol: [
+        { id: 'ul', label: 'Microlitros (µL)', factor: 1 },
+        { id: 'u', label: 'Unidades U-100 (u)', factor: 10 },
+        { id: 'ml', label: 'Mililitros (mL)', factor: 1000 }
+      ],
+      conc: [
+        { id: 'mcgml', label: 'mcg/mL', factor: 1 },
+        { id: 'mcgu', label: 'mcg por unidade (U-100)', factor: 100 },
+        { id: 'mgml', label: 'mg/mL', factor: 1000 }
+      ]
+    };
+
+    function populateConvUnits() {
+      const type = document.getElementById('conv-type').value;
+      const sel = document.getElementById('conv-from');
+      sel.innerHTML = convUnits[type].map(u => `<option value="${u.id}">${u.label}</option>`).join('');
+      calcConversor();
+    }
+
+    function calcConversor() {
+      const type = document.getElementById('conv-type').value;
+      const val = parseFloat(document.getElementById('conv-val').value);
+      const fromId = document.getElementById('conv-from').value;
+      const out = document.getElementById('conv-results');
+      const alertEl = document.getElementById('conv-alert');
+      alertEl.className = 'alert-msg';
+
+      if (isNaN(val)) {
+        out.innerHTML = '<div style="color: var(--text-muted); font-size: 0.88rem;">Digite um valor para converter.</div>';
+        return;
+      }
+
+      const list = convUnits[type];
+      const baseVal = val * list.find(u => u.id === fromId).factor;
+
+      out.innerHTML = list.map(u => `
+        <div class="opt-item">
+          <span>${u.label}</span>
+          <strong>${fmt(baseVal / u.factor, 4)}</strong>
+        </div>
+      `).join('');
+
+      if (type === 'mass' && fromId === 'mg' && val >= 50) {
+        alertEl.className = 'alert-msg warn';
+        alertEl.textContent = 'Valor elevado em mg para peptídeos comuns. Verifique se o valor pretendido não está em mcg.';
+      }
+    }
+    document.getElementById('conv-type').addEventListener('change', populateConvUnits);
+    document.getElementById('conv-from').addEventListener('change', calcConversor);
+    document.getElementById('conv-val').addEventListener('input', calcConversor);
+    populateConvUnits();
+
+    // 5. SPRAY NASAL
+    function calcNasal() {
+      const vial = parseFloat(document.getElementById('nas-vial').value);
+      const doseRaw = parseFloat(document.getElementById('nas-dose').value);
+      const unit = document.getElementById('nas-dose-unit').value;
+      const puffsPerDose = parseFloat(document.getElementById('nas-puffs').value);
+      const puffVol = parseFloat(document.getElementById('nas-puff-vol').value);
+      const alertEl = document.getElementById('nas-alert');
+
+      alertEl.className = 'alert-msg';
+      if (!(vial > 0 && doseRaw > 0 && puffsPerDose > 0 && puffVol > 0)) {
+        document.getElementById('nas-out-water').textContent = '—';
+        document.getElementById('nas-out-per-puff').textContent = '—';
+        document.getElementById('nas-out-conc').textContent = '—';
+        document.getElementById('nas-out-doses').textContent = '—';
+        document.getElementById('nas-out-total-puffs').textContent = '—';
+        return;
+      }
+
+      const doseMg = toMg(doseRaw, unit);
+      const totalDoses = vial / doseMg;
+      const totalPuffs = totalDoses * puffsPerDose;
+      const waterMl = totalPuffs * puffVol;
+      const mgPerPuff = doseMg / puffsPerDose;
+      const conc = vial / waterMl;
+
+      document.getElementById('nas-out-water').textContent = `${fmt(waterMl, 2)} mL`;
+      document.getElementById('nas-out-per-puff').textContent = `${fmt(mgPerPuff * 1000, 1)} mcg`;
+      document.getElementById('nas-out-conc').textContent = `${fmt(conc, 2)} mg/mL`;
+      document.getElementById('nas-out-doses').textContent = `${fmt(totalDoses, 1)} doses`;
+      document.getElementById('nas-out-total-puffs').textContent = `${fmt(totalPuffs, 0)} borrifadas`;
+
+      if (waterMl > 15) {
+        alertEl.className = 'alert-msg warn';
+        alertEl.textContent = 'Volume de diluente superior a 15 mL — verifique a capacidade do frasco spray.';
+      }
+    }
+    ['nas-vial', 'nas-dose', 'nas-dose-unit', 'nas-puffs', 'nas-puff-vol'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcNasal);
+    });
+
+    document.getElementById('btn-cal').addEventListener('click', () => {
+      const w = parseFloat(document.getElementById('cal-water').value);
+      const p = parseFloat(document.getElementById('cal-puffs').value);
+      if (w > 0 && p > 0) {
+        document.getElementById('nas-puff-vol').value = (w / p).toFixed(4);
+        calcNasal();
+      }
+    });
+
+    bindDoseUnit('r-dose-unit', 'r-dose', calcReconst);
+    bindDoseUnit('rev-dose-unit', 'rev-dose', calcReversa);
+    bindDoseUnit('opt-dose-unit', 'opt-dose', calcOtimizador);
+    bindDoseUnit('nas-dose-unit', 'nas-dose', calcNasal);
+  </script>
+</body>
+</html>
