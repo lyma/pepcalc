@@ -19,6 +19,7 @@ PepCalc — offline-first, Portuguese (pt-BR) PWA for peptide reconstitution/dil
 ## Gotchas
 
 - `sw.js` `CACHE_VERSION` controls old-cache cleanup; bump it when shipping changed cached files. `ASSETS_TO_CACHE` is explicit — new files are not cached until added there.
+- Every change bumps the version in two places: the footer of `index.html` (`© 2026 by Lyma · vX.Y.Z`) and `CACHE_VERSION` in `sw.js` (`pepcalc-vX.Y.Z`). The footer is how the user confirms the deploy landed.
 - `sw.js` serves navigations network-first with a cache fallback so a new deploy appears on the first reload; other GETs stay cache-first.
 - Math lives in the pure `math` object (`reconst`, `reversa`, `nasal`, `convert`, `optimizer`) so `?selftest=1` can assert results without the DOM. Update the self-test when a formula changes.
 - DOM `id`s are the only HTML↔JS wiring. Renaming one input means updating its `getElementById` calls, its listener list, and its result elements in the same script.

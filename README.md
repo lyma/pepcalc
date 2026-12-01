@@ -40,7 +40,7 @@ Não há backend, persistência de dados do usuário nem etapa de build. A únic
 
 ## Manutenção
 
-- Ao alterar `index.html` ou `manifest.json`, aumente `CACHE_VERSION` em `sw.js` para que os usuários recebam a versão nova.
+- A cada alteração, suba a versão em dois lugares: o rodapé de `index.html` (`© 2026 by Lyma · vX.Y.Z`) e `CACHE_VERSION` em `sw.js` (`pepcalc-vX.Y.Z`). A versão no rodapé é o indicador visual de que o deploy chegou.
 - IDs do DOM são a única ligação entre HTML e JavaScript: renomear um campo exige atualizar `getElementById`, os listeners e os elementos de resultado.
 - Os selects de unidade de dose usam `bindDoseUnit(selectId, inputId, recalc)`; registre qualquer select mcg/mg novo no fim do script.
 - A imagem compartilhada é gerada por `buildShareSvg()` em SVG e convertida em PNG no navegador; mantenha nela a linha de aviso educativo.
